@@ -290,8 +290,6 @@ def generar_pdf_ajustes(request):
 # AUTENTICACIÓN PERSONALIZADA
 
 def login_view(request):
-
-    # Si ya está autenticado, mandarlo directo al admin
     if request.user.is_authenticated:
         return redirect('admin:index')
 

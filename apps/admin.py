@@ -6,6 +6,7 @@ from django.http import JsonResponse
 from django.forms.models import BaseInlineFormSet
 from django.db.models import Sum
 from datetime import date
+from decimal import Decimal
 from .models import Proveedores, SolicitudesDePago, ConceptoNormal, ConceptoSalario, OperacionesEmitidas, Ingreso, \
     ServicioBancario, AjusteInversiones, SaldoInicial
 from django.utils.html import format_html
@@ -13,6 +14,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils.safestring import mark_safe
 from django.contrib.auth.models import User, Group
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
+from .dashboard import _calcular_saldos
 
 
 def _saldos_iniciales_listos():
@@ -282,6 +284,9 @@ class SolicitudesDePagoAdmin(admin.ModelAdmin):
         "importe_total_letras",
         "importe_inversiones",
     )
+
+    class Media:
+        js = ('js/h90_autofill.js',)
 
     # === BLOQUEO: no crear si faltan saldos iniciales ===
     def has_add_permission(self, request):
@@ -561,7 +566,6 @@ class SolicitudesDePagoAdmin(admin.ModelAdmin):
             solicitud__fecha_del_modelo__year=año
         ).order_by('-id').first()
 
-        # Si hay un último registro y su número es válido, sumamos 1. Si no, empezamos en 1.
         if ultimo and ultimo.numero_serie and ultimo.numero_serie.isdigit():
             nuevo = str(int(ultimo.numero_serie) + 1)
         else:
@@ -631,7 +635,6 @@ class OperacionesEmitidasAdmin(admin.ModelAdmin):
 
     readonly_fields = (
         'mostrar_h90_display',
-        'fecha_inicial',
         'numero_serie',
         'importe_emitido',
         'mostrar_concepto_display',
@@ -772,8 +775,23 @@ class OperacionesEmitidasAdmin(admin.ModelAdmin):
         return redirect(f"/admin/imprimir-operaciones/?{query}")
 
     def changelist_view(self, request, extra_context=None):
-        extra_context = extra_context or {}
+        if 'cuenta_saldos' in request.GET:
+            request.session['cuenta_operaciones'] = request.GET.get('cuenta_saldos')
+
         response = super().changelist_view(request, extra_context=extra_context)
+
+        if not hasattr(response, 'context_data'):
+            return response
+
+        cuenta_actual = request.session.get('cuenta_operaciones', 'CUP')
+
+        if cuenta_actual not in ("CUP", "ANIR", "PRESUPUESTO"):
+            cuenta_actual = "CUP"
+
+        saldos = _calcular_saldos(cuenta_actual)
+        response.context_data['saldos'] = saldos
+        response.context_data['cuenta_actual'] = cuenta_actual
+
         try:
             queryset = response.context_data['cl'].queryset
         except (AttributeError, KeyError):
@@ -788,13 +806,12 @@ class OperacionesEmitidasAdmin(admin.ModelAdmin):
                 return s.replace(",", " ").replace(".", ",")
             return "0,00"
 
-        extra_context['cantidad_operaciones'] = cantidad_operaciones
-        extra_context['importe_total_operaciones'] = formato(importe_total)
+        response.context_data['cantidad_operaciones'] = cantidad_operaciones
+        response.context_data['importe_total_operaciones'] = formato(importe_total)
 
         query = request.GET.urlencode()
-        extra_context['url_imprimir'] = f"/admin/imprimir-operaciones/?{query}"
+        response.context_data['url_imprimir'] = f"/admin/imprimir-operaciones/?{query}"
 
-        response.context_data.update(extra_context)
         return response
 
 
@@ -899,6 +916,14 @@ class IngresoAdmin(admin.ModelAdmin):
             messages.warning(request, MENSAJE_BLOQUEO)
         extra_context = extra_context or {}
         response = super().changelist_view(request, extra_context=extra_context)
+
+        cuenta_actual = request.GET.get('cuenta_saldos', 'CUP')
+        if cuenta_actual not in ("CUP", "ANIR", "PRESUPUESTO"):
+            cuenta_actual = "CUP"
+        saldos = _calcular_saldos(cuenta_actual)
+        extra_context['saldos'] = saldos
+        extra_context['cuenta_actual'] = cuenta_actual
+
         try:
             queryset = response.context_data['cl'].queryset
         except (AttributeError, KeyError):
@@ -1023,6 +1048,14 @@ class ServicioBancarioAdmin(admin.ModelAdmin):
             messages.warning(request, MENSAJE_BLOQUEO)
         extra_context = extra_context or {}
         response = super().changelist_view(request, extra_context=extra_context)
+
+        cuenta_actual = request.GET.get('cuenta_saldos', 'CUP')
+        if cuenta_actual not in ("CUP", "ANIR", "PRESUPUESTO"):
+            cuenta_actual = "CUP"
+        saldos = _calcular_saldos(cuenta_actual)
+        extra_context['saldos'] = saldos
+        extra_context['cuenta_actual'] = cuenta_actual
+
         try:
             queryset = response.context_data['cl'].queryset
         except (AttributeError, KeyError):
@@ -1143,6 +1176,14 @@ class AjusteInversionesAdmin(admin.ModelAdmin):
             messages.warning(request, MENSAJE_BLOQUEO)
         extra_context = extra_context or {}
         response = super().changelist_view(request, extra_context=extra_context)
+
+        cuenta_actual = request.GET.get('cuenta_saldos', 'CUP')
+        if cuenta_actual not in ("CUP", "ANIR", "PRESUPUESTO"):
+            cuenta_actual = "CUP"
+        saldos = _calcular_saldos(cuenta_actual)
+        extra_context['saldos'] = saldos
+        extra_context['cuenta_actual'] = cuenta_actual
+
         try:
             queryset = response.context_data['cl'].queryset
         except (AttributeError, KeyError):

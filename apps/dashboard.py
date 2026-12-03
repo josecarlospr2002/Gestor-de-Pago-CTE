@@ -19,7 +19,6 @@ def formato_es(valor):
 
 
 def _obtener_saldo_inicial(cuenta):
-
     campos = (
         "saldo_empresa",
         "saldo_empresa_calculado",
@@ -45,7 +44,6 @@ def _saldos_iniciales_listos():
 
 
 def _calcular_saldos(cuenta):
-
     base = _obtener_saldo_inicial(cuenta)
 
     ingresos = Ingreso.objects.filter(cuenta_de_empresa=cuenta)
@@ -91,44 +89,44 @@ def _calcular_saldos(cuenta):
     )
 
     saldo_banco = (
-        base["saldo_banco"]
-        + venta_reint_cred_total
-        + transferencias_debitadas_total
-        - debitadas_total
-        - servicios_total
+            base["saldo_banco"]
+            + venta_reint_cred_total
+            + transferencias_debitadas_total
+            - debitadas_total
+            - servicios_total
     )
 
     saldo_empresa = (
-        base["saldo_empresa"]
-        + venta_reint_cred_total
-        + transferencias_total
-        - afectan_total
-        - servicios_total
+            base["saldo_empresa"]
+            + venta_reint_cred_total
+            + transferencias_total
+            - afectan_total
+            - servicios_total
     )
 
     saldo_empresa_calculado = (
-        base["saldo_empresa_calculado"]
-        + venta_reint_cred_total
-        + transferencias_debitadas_total
-        - afectan_total
-        - servicios_total
+            base["saldo_empresa_calculado"]
+            + venta_reint_cred_total
+            + transferencias_debitadas_total
+            - afectan_total
+            - servicios_total
     )
 
     saldo_operaciones = (
-        base["saldo_operaciones"]
-        + venta_reint_cred_total
-        + transferencias_total
-        - inversiones_ingreso_total
-        - afectan_normales_total
-        - servicios_total
-        + ajustes_total
+            base["saldo_operaciones"]
+            + venta_reint_cred_total
+            + transferencias_total
+            - inversiones_ingreso_total
+            - afectan_normales_total
+            - servicios_total
+            + ajustes_total
     )
 
     saldo_inversiones = (
-        base["saldo_inversiones"]
-        + inversiones_ingreso_total
-        - afectan_inversiones_total
-        - ajustes_total
+            base["saldo_inversiones"]
+            + inversiones_ingreso_total
+            - afectan_inversiones_total
+            - ajustes_total
     )
 
     transito = base["transito"] + transito_total
@@ -147,7 +145,12 @@ _index_original = AdminSite.index
 
 
 def _index_con_dashboard(self, request, extra_context=None):
-    cuenta = request.GET.get("cuenta", CUENTA_DEFAULT)
+    if 'cuenta' in request.GET:
+        cuenta = request.GET.get('cuenta')
+        request.session['cuenta_dashboard'] = cuenta
+
+    cuenta = request.session.get('cuenta_dashboard', CUENTA_DEFAULT)
+
     if cuenta not in CUENTAS_VALIDAS:
         cuenta = CUENTA_DEFAULT
 
