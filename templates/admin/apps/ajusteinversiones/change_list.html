@@ -1,4 +1,5 @@
 {% extends "admin/change_list.html" %}
+{% load static %}
 
 {% block object-tools %}
     {{ boton_imprimir_ajuste }}
@@ -34,4 +35,119 @@
     </a>
 
     {{ block.super }}
+{% endblock %}
+
+{% block content %}
+    {{ block.super }}
+
+    <!-- BARRA DE SALDOS FIJA AL FONDO -->
+    <style>
+        .saldos-footer {
+            position: fixed;
+            bottom: 0;
+            left: 250px;
+            right: 0;
+            background: #343a40;
+            border-top: 2px solid #222;
+            padding: 8px 20px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.3);
+            z-index: 9999;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            color: #ffffff;
+            transition: left 0.3s;
+        }
+
+        body.sidebar-collapse .saldos-footer {
+            left: 4.6rem;
+        }
+
+        .saldos-footer .item {
+            text-align: center;
+        }
+        .saldos-footer .label {
+            font-weight: bold;
+            color: #a0aab5;
+            margin-bottom: 2px;
+            font-size: 11px;
+        }
+        .saldos-footer .valor {
+            font-weight: bold;
+            color: #ffffff;
+            font-size: 14px;
+        }
+        .saldos-footer select {
+            background: #1a88ff;
+            color: white;
+            border: none;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            outline: none;
+        }
+
+        @media (max-width: 768px) {
+            .saldos-footer {
+                left: 0;
+            }
+        }
+    </style>
+
+    <div class="saldos-footer">
+        {% if saldos %}
+            <div class="item">
+                <div class="label">Cuenta:</div>
+                <select id="selector-cuenta">
+                    <option value="CUP" {% if cuenta_actual == 'CUP' %}selected{% endif %}>CUP</option>
+                    <option value="ANIR" {% if cuenta_actual == 'ANIR' %}selected{% endif %}>ANIR</option>
+                    <option value="PRESUPUESTO" {% if cuenta_actual == 'PRESUPUESTO' %}selected{% endif %}>PRESUPUESTO</option>
+                </select>
+            </div>
+            <div class="item">
+                <div class="label">Saldo de Empresa:</div>
+                <div class="valor">{{ saldos.saldo_empresa }}</div>
+            </div>
+            <div class="item">
+                <div class="label">Saldo de Empresa Calculado:</div>
+                <div class="valor">{{ saldos.saldo_empresa_calculado }}</div>
+            </div>
+            <div class="item">
+                <div class="label">Saldo de Banco:</div>
+                <div class="valor">{{ saldos.saldo_banco }}</div>
+            </div>
+            <div class="item">
+                <div class="label">Tránsito:</div>
+                <div class="valor">{{ saldos.transito }}</div>
+            </div>
+            <div class="item">
+                <div class="label">Saldo de Inversiones:</div>
+                <div class="valor">{{ saldos.saldo_inversiones }}</div>
+            </div>
+            <div class="item">
+                <div class="label">Saldo de Operaciones:</div>
+                <div class="valor">{{ saldos.saldo_operaciones }}</div>
+            </div>
+        {% else %}
+            <div class="item">No hay saldos inicializados para esta cuenta.</div>
+        {% endif %}
+    </div>
+
+    <!-- SCRIPT PARA EL SELECTOR DE CUENTA -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const selector = document.getElementById("selector-cuenta");
+            if (selector) {
+                selector.addEventListener("change", function() {
+                    const url = new URL(window.location.pathname, window.location.origin);
+                    url.searchParams.set('cuenta_saldos', this.value);
+                    window.location.href = url.toString();
+                });
+            }
+        });
+    </script>
 {% endblock %}

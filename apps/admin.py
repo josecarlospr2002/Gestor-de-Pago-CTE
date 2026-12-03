@@ -1186,15 +1186,22 @@ class AjusteInversionesAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         if not _saldos_iniciales_listos():
             messages.warning(request, MENSAJE_BLOQUEO)
-        extra_context = extra_context or {}
+
+        if 'cuenta_saldos' in request.GET:
+            request.session['cuenta_ajustes'] = request.GET.get('cuenta_saldos')
+
         response = super().changelist_view(request, extra_context=extra_context)
 
-        cuenta_actual = request.GET.get('cuenta_saldos', 'CUP')
+        if not hasattr(response, 'context_data'):
+            return response
+
+        cuenta_actual = request.session.get('cuenta_ajustes', 'CUP')
         if cuenta_actual not in ("CUP", "ANIR", "PRESUPUESTO"):
             cuenta_actual = "CUP"
+
         saldos = _calcular_saldos(cuenta_actual)
-        extra_context['saldos'] = saldos
-        extra_context['cuenta_actual'] = cuenta_actual
+        response.context_data['saldos'] = saldos
+        response.context_data['cuenta_actual'] = cuenta_actual
 
         try:
             queryset = response.context_data['cl'].queryset
@@ -1210,8 +1217,8 @@ class AjusteInversionesAdmin(admin.ModelAdmin):
                 return s.replace(",", " ").replace(".", ",")
             return "0,00"
 
-        extra_context['cantidad_ajustes'] = cantidad_ajustes
-        extra_context['importe_total_ajustes'] = formato(importe_total)
+        response.context_data['cantidad_ajustes'] = cantidad_ajustes
+        response.context_data['importe_total_ajustes'] = formato(importe_total)
 
         query = request.GET.urlencode()
         url = f"/admin/imprimir-ajustes/?{query}"
@@ -1224,10 +1231,8 @@ class AjusteInversionesAdmin(admin.ModelAdmin):
             f'<i class="fas fa-print" style="margin-right: 6px;"></i> Imprimir Tabla</a>'
         )
 
-        extra_context['boton_imprimir_ajuste'] = boton_html
-        response.context_data.update(extra_context)
+        response.context_data['boton_imprimir_ajuste'] = boton_html
         return response
-
 
 @admin.register(SaldoInicial)
 class SaldoInicialAdmin(admin.ModelAdmin):
