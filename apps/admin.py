@@ -1052,15 +1052,22 @@ class ServicioBancarioAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         if not _saldos_iniciales_listos():
             messages.warning(request, MENSAJE_BLOQUEO)
-        extra_context = extra_context or {}
+
+        if 'cuenta_saldos' in request.GET:
+            request.session['cuenta_servicios'] = request.GET.get('cuenta_saldos')
+
         response = super().changelist_view(request, extra_context=extra_context)
 
-        cuenta_actual = request.GET.get('cuenta_saldos', 'CUP')
+        if not hasattr(response, 'context_data'):
+            return response
+
+        cuenta_actual = request.session.get('cuenta_servicios', 'CUP')
         if cuenta_actual not in ("CUP", "ANIR", "PRESUPUESTO"):
             cuenta_actual = "CUP"
+
         saldos = _calcular_saldos(cuenta_actual)
-        extra_context['saldos'] = saldos
-        extra_context['cuenta_actual'] = cuenta_actual
+        response.context_data['saldos'] = saldos
+        response.context_data['cuenta_actual'] = cuenta_actual
 
         try:
             queryset = response.context_data['cl'].queryset
@@ -1076,8 +1083,8 @@ class ServicioBancarioAdmin(admin.ModelAdmin):
                 return s.replace(",", " ").replace(".", ",")
             return "0,00"
 
-        extra_context['cantidad_servicios'] = cantidad_servicios
-        extra_context['importe_total_servicios'] = formato(importe_total)
+        response.context_data['cantidad_servicios'] = cantidad_servicios
+        response.context_data['importe_total_servicios'] = formato(importe_total)
 
         query = request.GET.urlencode()
         url = f"/admin/imprimir-servicios/?{query}"
@@ -1090,8 +1097,7 @@ class ServicioBancarioAdmin(admin.ModelAdmin):
             f'<i class="fas fa-print" style="margin-right: 6px;"></i> Imprimir Tabla</a>'
         )
 
-        extra_context['boton_imprimir_servicio'] = boton_html
-        response.context_data.update(extra_context)
+        response.context_data['boton_imprimir_servicio'] = boton_html
         return response
 
 
